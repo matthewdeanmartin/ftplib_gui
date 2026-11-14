@@ -20,6 +20,6 @@ __readme__ = "README.md"
 __credits__ = [{"name": "Matthew Martin", "email": "matthewdeanmartin@gmail.com"}]
 __keywords__ = ["ftp", "ftps", "gui", "tkinter", "file-transfer"]
 __license__ = "MIT"
-__requires_python__ = ">=3.13"
-__status__ = "4 - Beta"
+__requires_python__ = ">=3.10"
+__status__ = "5 - Production/Stable"
 __dependencies__: list[str] = []

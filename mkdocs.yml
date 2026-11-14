@@ -1,6 +1,6 @@
 ---
 site_name: ftplib_gui
-site_url: https://ftplib_gui.readthedocs.io/
+site_url: https://ftplib-gui.readthedocs.io/en/latest/
 site_author: Matthew Martin <matthewdeanmartin@gmail.com>
 site_description: A GUI front-end for Python's ftplib
 repo_url: https://github.com/matthewdeanmartin/ftplib_gui
@@ -20,7 +20,7 @@ nav:
   - Usage:
       - Quick Start: usage/quickstart.md
   - Contributing: extending/CONTRIBUTING.md
-  - Change Log: CHANGELOG.md
+  - Change Log: https://github.com/matthewdeanmartin/ftplib_gui/blob/main/CHANGELOG.md
 validation:
   nav:
     omitted_files: warn

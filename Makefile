@@ -58,7 +58,7 @@ help:
 	@echo "  docs-check             All doc checks (docstrings + links + pydoctest)"
 	@echo "  docs-check-docstrings  interrogate docstring coverage"
 	@echo "  docs-check-pydoctest   pydoctest docstring example tests"
-	@echo "  docs-check-links       linkcheckMarkdown"
+	@echo "  docs-check-links       Strict MkDocs link and navigation check"
 	@echo "  griffe                 griffe API surface check (advisory)"
 	@echo "  build-docs             Build mkdocs documentation"
 	@echo ""
@@ -155,7 +155,7 @@ docs-check-pydoctest:
 		| grep -v "__init__" | grep -v "__main__" | grep -v "Unable to parse" || true
 
 docs-check-links:
-	@$(UV) run linkcheckMarkdown README.md || true
+	@uvx --no-build --python 3.14 --with-requirements docs/requirements.txt mkdocs build --strict
 	@$(UV) run mdformat --check README.md CHANGELOG.md docs/*.md || true
 
 griffe:

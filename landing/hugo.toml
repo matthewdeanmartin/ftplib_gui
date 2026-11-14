@@ -1,0 +1,12 @@
+baseURL = "https://matthewdeanmartin.github.io/ftplib_gui/"
+locale = "en-us"
+title = "FTPLib GUI — files in motion"
+disableKinds = ["taxonomy", "term", "RSS"]
+
+[params]
+  description = "A desktop FTP and FTPS client for browsing files, saving connection profiles, and managing upload and download queues."
+  docs = "https://github.com/matthewdeanmartin/ftplib_gui/tree/main/docs"
+  installation = "https://github.com/matthewdeanmartin/ftplib_gui/blob/main/docs/installation.md"
+  quickstart = "https://github.com/matthewdeanmartin/ftplib_gui/blob/main/docs/usage/quickstart.md"
+  github = "https://github.com/matthewdeanmartin/ftplib_gui"
+  pypi = "https://pypi.org/project/ftplib-gui/"

@@ -63,8 +63,9 @@ See [CHANGELOG.md](https://github.com/matthewdeanmartin/ftplib_gui/blob/main/CHA
 
 ## Project Links
 
+- [Homepage](https://matthewdeanmartin.github.io/ftplib_gui/)
 - [GitHub](https://github.com/matthewdeanmartin/ftplib_gui)
 - [PyPI](https://pypi.org/project/ftplib-gui/)
-- [Documentation](https://ftplib_gui.readthedocs.io/en/latest/)
+- [Documentation source](https://github.com/matthewdeanmartin/ftplib_gui/tree/main/docs)
 - [Bug Tracker](https://github.com/matthewdeanmartin/ftplib_gui/issues)
 - [Change Log](https://github.com/matthewdeanmartin/ftplib_gui/blob/main/CHANGELOG.md)
