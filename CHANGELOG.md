@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- README explains how to run from a git clone with only the standard library, and lists every extra
 - Moved `do_i_need_to_upgrade` support behind the optional `ftplib_gui[all]` extra so the base install stays dependency-light
 - Made update integration quietly no-op when the extra is not installed
 

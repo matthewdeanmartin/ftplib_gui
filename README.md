@@ -5,7 +5,7 @@
 
 FTPLib GUI is a desktop FTP and FTPS client built on Python's standard-library `ftplib`, with a Tkinter interface for
 browsing local and remote files, queuing uploads and downloads, saving reusable connection profiles, and launching an
-optional embedded test server while you work.
+optional embedded test server while you work (the server needs the `pyftpdlib` extra).
 
 ## Installation
 
@@ -19,17 +19,32 @@ Or with pip:
 pip install ftplib_gui
 ```
 
-Install the optional update-checking integration too:
+### Run from a git clone, without installing
+
+This needs only Python and tkinter: no pip, no virtual environment and no access to PyPI.
 
 ```bash
-pip install "ftplib_gui[all]"
+git clone https://github.com/matthewdeanmartin/ftplib_gui.git
+cd ftplib_gui
+python -m ftplib_gui gui
 ```
 
-Or with `pipx`:
+No git? Use **Code > Download ZIP** on GitHub, unzip it, and run the last command in that folder.
+
+### Optional extras
+
+Extras are never installed unless you name them. Pick one, or use `all`:
 
 ```bash
 pipx install "ftplib_gui[all]"
 ```
+
+| Extra | Adds | Without it |
+| --- | --- | --- |
+| `keyring` | Saves profile passwords in the operating system's keyring | Passwords are not saved |
+| `pyftpdlib` | The embedded test server | No test server |
+| `python-ftp-server` | A second server for the integration tests | The app is the same |
+| `all` | All of the above, and the update check | No update check |
 
 ## Usage
 
