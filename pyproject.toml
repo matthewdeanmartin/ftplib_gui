@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Desktop FTP/FTPS client with a Tkinter GUI, saved profiles, and transfer queue"
 readme = "README.md"
 authors = [{ name = "Matthew Martin", email = "matthewdeanmartin@gmail.com" }]
-keywords = ["ftp", "ftps", "gui", "tkinter", "file-transfer"]
+keywords = ["ftp", "ftps", "ftplib", "tkinter", "file-transfer"]
 license = "MIT"
 requires-python = ">=3.10"
 classifiers = [
@@ -18,6 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Topic :: Internet :: File Transfer Protocol (FTP)",
 ]
 dependencies = []
 
