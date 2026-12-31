@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import os
 import pathlib
 import posixpath
 import queue
@@ -29,7 +30,7 @@ from ftplib_gui.profiles import ProfileStore
 from ftplib_gui.server import EmbeddedFTPServer, ServerConfig, ServerUser
 from ftplib_gui.server import is_available as server_is_available
 from ftplib_gui.transfers import TransferManager
-from ftplib_gui.ui.main_window import MainWindow
+from ftplib_gui.ui.main_window import MainWindow, ReplaceDialog
 from ftplib_gui.upgrade_integration import exit_report, render_notice, startup_report
 
 PYTHON_FTPLIB_DOC_URL = "https://docs.python.org/3/library/ftplib.html"
@@ -149,7 +150,8 @@ class AppController:
             if not ok:
                 return
 
-        self.window.connection_bar.set_connected(True)  # disables fields during attempt
+        self.window.connection_bar.set_connected(True)
+        self.window.profile_picker.state(["disabled"])
         self.window.set_status(f"Connecting to {profile.host}…")
         self._submit_ftp(lambda: self._connect_blocking(profile))
 
@@ -237,6 +239,7 @@ class AppController:
         """Clear the connection bar so the user can enter a fresh profile."""
         if self._connected:
             self.disconnect()
+        self.window.profile_name.set("")
         self.window.connection_bar.populate(ConnectionProfile(name="", host=""))
 
     def action_open_profile(self) -> None:
@@ -245,18 +248,19 @@ class AppController:
         if not profiles:
             messagebox.showinfo("Profiles", "No saved profiles.")
             return
-        names = "\n".join(f"- {p.name} ({p.host})" for p in profiles)
-        chosen = simpledialog.askstring(
-            "Open Profile",
-            f"Available profiles:\n{names}\n\nEnter profile name:",
-        )
-        if not chosen:
+        if self._connected:
+            messagebox.showinfo("Profiles", "Disconnect before choosing another profile.")
             return
-        for profile in profiles:
-            if profile.name == chosen:
+        self.window.refresh_profiles()
+        self.window.profile_picker.focus_set()
+        self.window.profile_picker.event_generate("<Down>")
+
+    def select_profile(self, name: str) -> None:
+        """Fill the connection editor from the selected profile."""
+        for profile in self.profile_store.load():
+            if profile.name == name:
                 self.window.connection_bar.populate(profile)
                 return
-        messagebox.showerror("Open Profile", f"No profile named {chosen!r}.")
 
     def action_save_profile(self) -> None:
         """Save the current connection-bar values as a named profile."""
@@ -269,6 +273,7 @@ class AppController:
             return
         profile.name = name
         # Don't persist password unless user explicitly opts in via keyring.
+        profile.save_password = False
         if profile.password and self.profile_store.keyring_available():
             if messagebox.askyesno(
                 "Save Password",
@@ -431,7 +436,10 @@ class AppController:
         remote_dir = self.window.remote_browser.cwd
         for entry in files:
             remote_path = posixpath.join(remote_dir, entry.name)
-            self.transfer_manager.enqueue_upload(entry.path, remote_path)
+            exists = self.window.remote_browser.contains_path(remote_path)
+            if exists and not ReplaceDialog(self.window.root, remote_path).result:
+                continue
+            self.transfer_manager.enqueue_upload(entry.path, remote_path, replace_existing=exists)
 
     def action_download(self) -> None:
         """Queue downloads for every selected remote file."""
@@ -444,8 +452,14 @@ class AppController:
             return
         local_dir = self.window.local_browser.cwd
         for entry in files:
+            if pathlib.Path(entry.name).name != entry.name or entry.name in (".", ".."):
+                messagebox.showerror("Download", "This server filename cannot be saved in the selected directory.")
+                continue
             local_path = local_dir / entry.name
-            self.transfer_manager.enqueue_download(entry.path, local_path)
+            exists = os.path.lexists(local_path)
+            if exists and not ReplaceDialog(self.window.root, str(local_path)).result:
+                continue
+            self.transfer_manager.enqueue_download(entry.path, local_path, size=entry.size, replace_existing=exists)
 
     def action_cancel_transfer(self) -> None:
         """Cancel the highlighted transfer row."""
@@ -567,6 +581,7 @@ class AppController:
             messagebox.showerror("Connection failed", event.payload.get("error", "Unknown error"))
             self._refresh_status()
         elif event.type == "disconnected":
+            self._remote_selection.clear()
             self._connected = False
             self.window.connection_bar.set_connected(False)
             self.window.remote_browser.set_connected(False)
@@ -630,6 +645,13 @@ class AppController:
         return False
 
     def _refresh_status(self) -> None:
+        self.window.upload_btn.state(
+            ["!disabled"] if self._connected and any(not e.is_dir for e in self._local_selection) else ["disabled"]
+        )
+        self.window.download_btn.state(
+            ["!disabled"] if self._connected and any(not e.is_dir for e in self._remote_selection) else ["disabled"]
+        )
+        self.window.profile_picker.state(["disabled"] if self._connected else ["!disabled"])
         if not self._connected:
             self.window.set_status("Disconnected")
             return

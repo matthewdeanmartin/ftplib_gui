@@ -7,6 +7,10 @@ FTPLib GUI is a desktop FTP and FTPS client built on Python's standard-library `
 browsing local and remote files, queuing uploads and downloads, saving reusable connection profiles, and launching an
 optional embedded test server while you work (the server needs the `pyftpdlib` extra).
 
+![FTPLib GUI connected to a studio archive, with local and remote files side by side and completed upload and download jobs in the transfer queue.](https://raw.githubusercontent.com/matthewdeanmartin/ftplib_gui/main/docs/images/file-transfers.png)
+
+Choose a saved profile or enter a server address. Select files under **This computer** to upload them, or under **Remote server** to download them. The queue shows the destination and progress of each transfer. When a filename already exists, choose **Skip** or **Replace**. Downloads replace the destination only after the entire file arrives.
+
 ## Installation
 
 ```bash

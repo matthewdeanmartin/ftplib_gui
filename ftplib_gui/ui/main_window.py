@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import tkinter as tk
-from tkinter import ttk
-from typing import TYPE_CHECKING
+from tkinter import simpledialog, ttk
+from typing import TYPE_CHECKING, Callable
 
 from ftplib_gui.ui.connection_bar import ConnectionBar
 from ftplib_gui.ui.file_browser import LocalBrowser, RemoteBrowser
@@ -17,14 +17,39 @@ if TYPE_CHECKING:
     from ftplib_gui.app import AppController
 
 
+class ReplaceDialog(simpledialog.Dialog):
+    """Choose what to do with an existing transfer destination."""
+
+    def __init__(self, parent: tk.Misc, destination: str) -> None:
+        self.destination = destination
+        super().__init__(parent, title="File already exists")
+
+    def body(self, master: tk.Misc) -> None:
+        ttk.Label(master, text="Replace the existing file?", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(master, text=self.destination, wraplength=450, padding=(0, 10)).pack(anchor="w")
+
+    def buttonbox(self) -> None:
+        buttons = ttk.Frame(self, padding=8)
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Replace", command=self.ok).pack(side="right")
+        skip = ttk.Button(buttons, text="Skip", command=self.cancel)
+        skip.pack(side="right", padx=6)
+        self.initial_focus = skip
+        self.bind("<Escape>", self.cancel)
+
+    def apply(self) -> None:
+        self.result = True
+
+
 class MainWindow:
     """Owns the root Tk window and forwards menu/keyboard actions to the controller."""
 
     def __init__(self, controller: AppController) -> None:
         self.controller = controller
         self.root = tk.Tk()
-        self.root.title("ftplib-gui")
-        self.root.geometry("1200x800")
+        self.root.title("FTPLib GUI")
+        self.root.geometry("1120x720")
+        self._style()
 
         self._build_menu()
         self._build_layout()
@@ -33,6 +58,50 @@ class MainWindow:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ------------------------------------------------------------------
+    def _style(self) -> None:
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure(".", background="#f2f5fa", foreground="#172c44", font="TkDefaultFont")
+        style.configure(
+            "TButton",
+            padding=(9, 5),
+            background="#ffffff",
+            bordercolor="#bdcad8",
+            lightcolor="#ffffff",
+            darkcolor="#ffffff",
+            relief="flat",
+        )
+        style.map("TButton", background=[("active", "#e2edf6")])
+        style.configure("Accent.TButton", background="#145683", foreground="white")
+        style.map(
+            "Accent.TButton",
+            background=[("disabled", "#dde4ec"), ("active", "#0b426a")],
+            foreground=[("disabled", "#50627a")],
+        )
+        style.configure("Title.TLabel", background="#142e48", foreground="white", font=("Segoe UI", 17, "bold"))
+        style.configure("Banner.TFrame", background="#142e48")
+        style.configure("Banner.TLabel", background="#142e48", foreground="#c5d8e7")
+        style.configure("Section.TLabel", font=("Segoe UI", 12, "bold"))
+        style.configure("Field.TLabel", foreground="#435970", padding=(0, 0, 0, 3))
+        style.configure("Treeview", rowheight=27, background="white", fieldbackground="white")
+        style.configure("Treeview", bordercolor="#ccd6e0", lightcolor="white", darkcolor="white")
+        style.configure(
+            "Treeview.Heading",
+            background="#e8eef5",
+            foreground="#34516e",
+            bordercolor="#d8e1eb",
+            lightcolor="#e8eef5",
+            darkcolor="#e8eef5",
+            relief="flat",
+            padding=(3, 5),
+            font=("Segoe UI", 9, "bold"),
+        )
+        style.configure("TEntry", bordercolor="#afbecf", padding=4)
+        style.configure("TCombobox", bordercolor="#afbecf", padding=3)
+        style.configure("Big.TNotebook.Tab", background="#e0e7f0", bordercolor="#c3cfdd")
+        style.map("Big.TNotebook.Tab", background=[("selected", "#ffffff")])
+        style.map("Treeview", background=[("selected", "#185b88")], foreground=[("selected", "white")])
+
     def _build_menu(self) -> None:
         menubar = tk.Menu(self.root)
 
@@ -63,7 +132,7 @@ class MainWindow:
         menubar.add_cascade(label="Transfer", menu=transfer_menu)
 
         view_menu = tk.Menu(menubar, tearoff=0)
-        self.show_log_var = tk.BooleanVar(value=True)
+        self.show_log_var = tk.BooleanVar(value=False)
         view_menu.add_checkbutton(
             label="Show Log Panel",
             variable=self.show_log_var,
@@ -106,12 +175,25 @@ class MainWindow:
         client_frame = ttk.Frame(self.notebook)
         self.notebook.add(client_frame, text="Client (FTP)")
 
+        banner = ttk.Frame(client_frame, style="Banner.TFrame", padding=(16, 10))
+        banner.pack(fill="x")
+        ttk.Label(banner, text="File transfers", style="Title.TLabel").pack(side="left")
+        self.profile_name = tk.StringVar()
+        self.profile_picker = ttk.Combobox(
+            banner, textvariable=self.profile_name, state="readonly", width=21, postcommand=self.refresh_profiles
+        )
+        self.profile_picker.pack(side="right")
+        self.profile_picker.bind(
+            "<<ComboboxSelected>>", lambda _e: self.controller.select_profile(self.profile_name.get())
+        )
+        ttk.Label(banner, text="Saved profile", style="Banner.TLabel").pack(side="right", padx=8)
+
         self.connection_bar = ConnectionBar(
             client_frame,
             on_connect=self.controller.connect,
             on_disconnect=self.controller.disconnect,
         )
-        self.connection_bar.pack(fill="x")
+        self.connection_bar.pack(fill="x", padx=12, pady=(5, 8))
 
         # Vertical split inside the Client tab: browsers | queue | log.
         self.main_paned = ttk.PanedWindow(client_frame, orient="vertical")
@@ -121,19 +203,27 @@ class MainWindow:
         browsers_paned = ttk.PanedWindow(browsers_frame, orient="horizontal")
         browsers_paned.pack(fill="both", expand=True)
 
+        local = ttk.Frame(browsers_paned, padding=(8, 4))
+        remote = ttk.Frame(browsers_paned, padding=(8, 4))
+        self.upload_btn = self._pane_header(local, "This computer", "Upload to server →", self.controller.action_upload)
+        self.download_btn = self._pane_header(
+            remote, "Remote server", "← Download to computer", self.controller.action_download
+        )
         self.local_browser = LocalBrowser(
-            browsers_paned,
+            local,
             service=self.controller.local_service,
             on_selection_change=self.controller.on_local_selection,
         )
         self.remote_browser = RemoteBrowser(
-            browsers_paned,
+            remote,
             on_navigate=self.controller.navigate_remote,
             on_refresh=self.controller.action_refresh_remote,
             on_selection_change=self.controller.on_remote_selection,
         )
-        browsers_paned.add(self.local_browser, weight=1)
-        browsers_paned.add(self.remote_browser, weight=1)
+        self.local_browser.pack(fill="both", expand=True)
+        self.remote_browser.pack(fill="both", expand=True)
+        browsers_paned.add(local, weight=1)
+        browsers_paned.add(remote, weight=1)
         self.main_paned.add(browsers_frame, weight=4)
 
         self.transfer_view = TransferQueueView(
@@ -145,7 +235,6 @@ class MainWindow:
         self.main_paned.add(self.transfer_view, weight=2)
 
         self.log_panel = LogPanel(self.main_paned)
-        self.main_paned.add(self.log_panel, weight=1)
 
         # ---- Server tab --------------------------------------------------
         self.server_tab: ServerTab | None = None
@@ -157,6 +246,19 @@ class MainWindow:
                 on_use_in_client=self.controller.action_use_server_user_in_client,
             )
             self.notebook.add(self.server_tab, text="Local Server")
+
+    def refresh_profiles(self) -> None:
+        """Load current profile names when opening the picker."""
+        self.profile_picker.configure(values=[p.name for p in self.controller.profile_store.load()])
+
+    @staticmethod
+    def _pane_header(parent: ttk.Frame, title: str, label: str, action: Callable[[], None]) -> ttk.Button:
+        row = ttk.Frame(parent, padding=(2, 4))
+        row.pack(fill="x")
+        ttk.Label(row, text=title, style="Section.TLabel").pack(side="left")
+        button = ttk.Button(row, text=label, command=action, style="Accent.TButton", state="disabled")
+        button.pack(side="right")
+        return button
 
     def _bind_shortcuts(self) -> None:
         self.root.bind("<F5>", lambda _e: self.controller.action_refresh())

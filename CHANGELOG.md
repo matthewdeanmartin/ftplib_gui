@@ -9,11 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Queue uploads and downloads from the file panes and reconnect using a saved profile.
 - Wired `do_i_need_to_upgrade` into `ftplib_gui` startup and shutdown so update notices appear in the terminal
 - Added integrated `ftplib_gui upgrade` and `ftplib_gui check-updates` subcommands
 
 ### Changed
 
+- Choose Skip or Replace when a destination exists. Downloads replace the destination only after the transfer succeeds.
 - README explains how to run from a git clone with only the standard library, and lists every extra
 - Moved `do_i_need_to_upgrade` support behind the optional `ftplib_gui[all]` extra so the base install stays dependency-light
 - Made update integration quietly no-op when the extra is not installed

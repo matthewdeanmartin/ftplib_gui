@@ -2,6 +2,8 @@ UV ?= uv
 MAKEFLAGS += --no-print-directory
 export PYTHONUTF8 := 1
 
+# CI installs Xvfb for real Tk widget tests on headless Linux runners.
+TK_TEST_DISPLAY := $(if $(DISPLAY),,$(if $(shell command -v xvfb-run 2>/dev/null),xvfb-run -a))
 PACKAGE := ftplib_gui
 PYTHON_TARGETS := ftplib_gui tests
 PYLINT_MAIN_TARGETS := ftplib_gui
@@ -219,15 +221,15 @@ smoke:
 	@$(UV) run bash scripts/basic_checks.sh
 
 test:
-	@$(UV) run pytest -q \
-		--cov=$(PACKAGE) \
+	@$(TK_TEST_DISPLAY) $(UV) run pytest -q \
+		--cov=$(PACKAGE) --cov-fail-under=80 \
 		--cov-report=html \
 		--junitxml=junit.xml \
 		--timeout=60
 
 test-ci:
-	@$(UV) run pytest -q -n auto --dist=loadfile \
-		--cov=$(PACKAGE) \
+	@$(TK_TEST_DISPLAY) $(UV) run pytest -q -n auto --dist=loadfile \
+		--cov=$(PACKAGE) --cov-fail-under=80 \
 		--cov-report=xml \
 		--junitxml=junit.xml \
 		--timeout=60

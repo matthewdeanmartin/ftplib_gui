@@ -9,6 +9,7 @@ thread polls.
 from __future__ import annotations
 
 import pathlib
+import posixpath
 import queue
 import threading
 import time
@@ -97,23 +98,30 @@ class TransferManager:
     # ------------------------------------------------------------------
     # enqueue
     # ------------------------------------------------------------------
-    def enqueue_upload(self, local_path: pathlib.Path, remote_path: str) -> TransferJob:
+    def enqueue_upload(
+        self, local_path: pathlib.Path, remote_path: str, *, replace_existing: bool = True
+    ) -> TransferJob:
         """Queue an upload job and return its :class:`TransferJob`."""
         job = TransferJob(
             direction="upload",
             source=str(local_path),
             destination=remote_path,
+            replace_existing=replace_existing,
             size=local_path.stat().st_size if local_path.exists() else None,
         )
         return self._enqueue(job)
 
-    def enqueue_download(self, remote_path: str, local_path: pathlib.Path) -> TransferJob:
+    def enqueue_download(
+        self, remote_path: str, local_path: pathlib.Path, *, replace_existing: bool = True, size: int | None = None
+    ) -> TransferJob:
         """Queue a download job and return its :class:`TransferJob`."""
-        size = self._ftp.size(remote_path) if self._ftp.is_connected() else None
+        if size is None and replace_existing:
+            size = self._ftp.size(remote_path) if self._ftp.is_connected() else None
         job = TransferJob(
             direction="download",
             source=remote_path,
             destination=str(local_path),
+            replace_existing=replace_existing,
             size=size,
         )
         return self._enqueue(job)
@@ -150,6 +158,7 @@ class TransferManager:
             source=old.source,
             destination=old.destination,
             size=old.size,
+            replace_existing=old.replace_existing,
         )
         return self._enqueue(new_job)
 
@@ -201,6 +210,10 @@ class TransferManager:
 
         try:
             if job.direction == "upload":
+                if not job.replace_existing:
+                    directory, name = posixpath.split(job.destination)
+                    if any(entry.name == name for entry in self._ftp.listdir(directory, require_complete=True)):
+                        raise FileExistsError(f"Destination already exists: {job.destination}")
                 self._ftp.upload_file(
                     local_path=job.source,
                     remote_path=job.destination,
@@ -209,6 +222,7 @@ class TransferManager:
                 )
             else:
                 self._ftp.download_file(
+                    replace_existing=job.replace_existing,
                     remote_path=job.source,
                     local_path=job.destination,
                     progress_callback=progress,

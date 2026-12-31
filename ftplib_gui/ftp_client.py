@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import contextlib
 import ftplib
+import os
 import posixpath
 import re
 import ssl
+import tempfile
 import threading
+from pathlib import Path
 from datetime import datetime
 from typing import Callable
 
@@ -207,7 +210,7 @@ class FTPClientService:
     # ------------------------------------------------------------------
     # listing
     # ------------------------------------------------------------------
-    def listdir(self, path: str | None = None) -> list[RemoteEntry]:
+    def listdir(self, path: str | None = None, *, require_complete: bool = False) -> list[RemoteEntry]:
         """List remote entries, preferring ``MLSD`` and falling back to ``LIST``/``NLST``."""
         with self._lock:
             self._require_connected()
@@ -242,21 +245,24 @@ class FTPClientService:
                     )
                 return entries
             except (ftplib.error_perm, ftplib.error_proto, ftplib.error_temp):
+                entries.clear()
                 self._log.debug("MLSD not available, falling back to LIST")
 
             # 2) LIST (Unix-style parsing)
             lines: list[str] = []
+            parsed_all = True
             try:
                 self._ftp.retrlines(f"LIST {cwd}" if path else "LIST", lines.append)
                 for line in lines:
                     parsed = parse_unix_list_line(line)
                     if parsed is None:
+                        parsed_all = False
                         continue
                     if parsed.name in (".", ".."):
                         continue
                     parsed.path = posixpath.join(cwd, parsed.name)
                     entries.append(parsed)
-                if entries:
+                if (entries or require_complete) and (parsed_all or not require_complete):
                     return entries
             except ftplib.all_errors:
                 self._log.debug("LIST failed, falling back to NLST")
@@ -265,8 +271,12 @@ class FTPClientService:
             try:
                 names = self._ftp.nlst(cwd) if path else self._ftp.nlst()
             except ftplib.all_errors as exc:
+                if require_complete:
+                    raise OSError(f"Cannot check existing files in {cwd}: {exc}") from exc
                 self._log.warning("NLST failed: %s", exc)
                 return entries
+
+            entries.clear()
 
             for name in names:
                 base = posixpath.basename(name) or name
@@ -301,26 +311,39 @@ class FTPClientService:
         progress_callback: Callable[[int], None],
         cancel_event: threading.Event,
         blocksize: int = 8192,
+        *,
+        replace_existing: bool = True,
     ) -> None:
-        """Download ``remote_path`` to ``local_path`` using ``RETR``."""
+        """Publish the finished download from a temporary file on the same volume."""
         with self._lock:
             self._require_connected()
             assert self._ftp is not None
+            destination = Path(local_path)
+            with contextlib.ExitStack() as cleanup:
+                with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".ftp-", delete=False) as stream:
+                    temporary = Path(stream.name)
+                    cleanup.callback(temporary.unlink, missing_ok=True)
 
-            with open(local_path, "wb") as fh:
+                    def receive(block: bytes) -> None:
+                        if cancel_event.is_set():
+                            raise TransferCancelled()
+                        stream.write(block)
+                        progress_callback(len(block))
 
-                def callback(block: bytes) -> None:
-                    if cancel_event.is_set():
-                        raise TransferCancelled()
-                    fh.write(block)
-                    progress_callback(len(block))
+                    try:
+                        self._ftp.retrbinary(f"RETR {remote_path}", receive, blocksize=blocksize)
+                    except TransferCancelled:
+                        self._reset_after_cancel()
+                        raise
 
-                try:
-                    self._ftp.retrbinary(f"RETR {remote_path}", callback, blocksize=blocksize)
-                except TransferCancelled:
-                    self._log.info("Download cancelled: %s", remote_path)
-                    self._reset_after_cancel()
-                    raise
+                if cancel_event.is_set():
+                    raise TransferCancelled()
+                if replace_existing:
+                    os.replace(temporary, destination)
+                elif os.name == "nt":
+                    os.rename(temporary, destination)  # On Windows rename refuses an existing destination.
+                else:
+                    os.link(temporary, destination)
 
     def upload_file(
         self,

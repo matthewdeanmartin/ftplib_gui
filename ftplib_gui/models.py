@@ -99,6 +99,7 @@ class TransferJob:
     started_at: float | None = None
     finished_at: float | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
+    replace_existing: bool = True
 
 
 @dataclass

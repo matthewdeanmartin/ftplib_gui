@@ -64,9 +64,9 @@ class LocalBrowser(ttk.Frame):  # pylint: disable=too-many-ancestors
         self.tree.heading("size", text="Size")
         self.tree.heading("modified", text="Modified")
         self.tree.heading("type", text="Type")
-        self.tree.column("#0", width=240, anchor="w")
+        self.tree.column("#0", width=155, anchor="w")
         self.tree.column("size", width=80, anchor="e")
-        self.tree.column("modified", width=140, anchor="w")
+        self.tree.column("modified", width=110, anchor="w")
         self.tree.column("type", width=80, anchor="w")
 
         ysb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
@@ -110,7 +110,7 @@ class LocalBrowser(ttk.Frame):  # pylint: disable=too-many-ancestors
                 "",
                 "end",
                 iid=iid,
-                text=("📁 " if entry.is_dir else "") + entry.name,
+                text=entry.name,
                 values=(
                     format_size(entry.size) if entry.size is not None else "",
                     _fmt_dt(entry.modified),
@@ -202,11 +202,11 @@ class RemoteBrowser(ttk.Frame):  # pylint: disable=too-many-ancestors
         self.tree.heading("modified", text="Modified")
         self.tree.heading("type", text="Type")
         self.tree.heading("perms", text="Permissions")
-        self.tree.column("#0", width=240, anchor="w")
+        self.tree.column("#0", width=155, anchor="w")
         self.tree.column("size", width=80, anchor="e")
-        self.tree.column("modified", width=140, anchor="w")
+        self.tree.column("modified", width=110, anchor="w")
         self.tree.column("type", width=80, anchor="w")
-        self.tree.column("perms", width=100, anchor="w")
+        self.tree.column("perms", width=75, anchor="w")
 
         ysb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ysb.set)
@@ -247,7 +247,7 @@ class RemoteBrowser(ttk.Frame):  # pylint: disable=too-many-ancestors
                 "",
                 "end",
                 iid=iid,
-                text=("📁 " if entry.is_dir else "") + entry.name,
+                text=entry.name,
                 values=(
                     format_size(entry.size) if entry.size is not None else "",
                     _fmt_dt(entry.modified),
@@ -255,6 +255,10 @@ class RemoteBrowser(ttk.Frame):  # pylint: disable=too-many-ancestors
                     entry.permissions or "",
                 ),
             )
+
+    def contains_path(self, path: str) -> bool:
+        """Return whether the displayed remote listing includes the path."""
+        return path in self._entries
 
     def show_disconnected(self) -> None:
         """Clear the remote pane and show a placeholder."""

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from dataclasses import replace
+from tkinter import messagebox, ttk
 from typing import Callable
 
 from ftplib_gui.models import ConnectionProfile
@@ -31,114 +32,95 @@ class ConnectionBar(ttk.Frame):  # pylint: disable=too-many-ancestors
         self.anonymous_var = tk.BooleanVar(value=False)
         self.verify_tls_var = tk.BooleanVar(value=True)
 
+        self._connected = False
+        self._profile: ConnectionProfile | None = None
         self._build()
-        self._wire_anonymous_toggle()
-        self._wire_protocol_toggle()
+        self.anonymous_var.trace_add("write", self._sync_controls)
+        self.protocol_var.trace_add("write", self._sync_controls)
+        self.set_connected(False)
 
     # ------------------------------------------------------------------
     def _build(self) -> None:
-        row = 0
-        ttk.Label(self, text="Host:").grid(row=row, column=0, sticky="w", padx=2)
-        self.host_entry = ttk.Entry(self, textvariable=self.host_var, width=22)
-        self.host_entry.grid(row=row, column=1, padx=2)
+        self.columnconfigure(0, weight=1)
+        form = ttk.Frame(self)
+        form.grid(row=0, column=0, sticky="ew")
+        for column, label, variable, width in (
+            (0, "Server address", self.host_var, 25),
+            (1, "Username", self.user_var, 14),
+            (2, "Password", self.password_var, 14),
+        ):
+            form.columnconfigure(column, weight=2 if column == 0 else 1)
+            ttk.Label(form, text=label, style="Field.TLabel").grid(row=0, column=column, sticky="w")
+            entry = ttk.Entry(form, textvariable=variable, width=width, show="*" if column == 2 else "")
+            entry.grid(row=1, column=column, sticky="ew", padx=(0, 8))
+            if column == 0:
+                self.host_entry = entry
+            elif column == 1:
+                self.user_entry = entry
+            else:
+                self.password_entry = entry
 
-        ttk.Label(self, text="Port:").grid(row=row, column=2, sticky="w", padx=2)
-        self.port_entry = ttk.Entry(self, textvariable=self.port_var, width=6)
-        self.port_entry.grid(row=row, column=3, padx=2)
-
-        ttk.Label(self, text="User:").grid(row=row, column=4, sticky="w", padx=2)
-        self.user_entry = ttk.Entry(self, textvariable=self.user_var, width=14)
-        self.user_entry.grid(row=row, column=5, padx=2)
-
-        ttk.Label(self, text="Password:").grid(row=row, column=6, sticky="w", padx=2)
-        self.password_entry = ttk.Entry(self, textvariable=self.password_var, show="*", width=14)
-        self.password_entry.grid(row=row, column=7, padx=2)
-
-        ttk.Label(self, text="Protocol:").grid(row=row, column=8, sticky="w", padx=2)
+        self.connect_btn = ttk.Button(form, text="Connect", style="Accent.TButton", command=self._click_connect)
+        self.connect_btn.grid(row=1, column=3)
+        self.disconnect_btn = ttk.Button(form, text="Disconnect", command=self._on_disconnect)
+        self.disconnect_btn.grid(row=1, column=3)
+        self.settings_btn = ttk.Button(form, text="Settings ▾", command=self.toggle_settings)
+        self.settings_btn.grid(row=1, column=4, padx=(6, 0))
+        self.settings = ttk.Frame(self, padding=(0, 8, 0, 0))
+        self.settings.grid(row=1, column=0, sticky="ew")
+        ttk.Label(self.settings, text="Port").pack(side="left")
+        self.port_entry = ttk.Entry(self.settings, textvariable=self.port_var, width=6)
+        self.port_entry.pack(side="left", padx=(4, 12))
+        ttk.Label(self.settings, text="Protocol").pack(side="left")
         self.protocol_combo = ttk.Combobox(
-            self,
-            textvariable=self.protocol_var,
-            values=["ftp", "ftps"],
-            width=6,
-            state="readonly",
+            self.settings, textvariable=self.protocol_var, values=("ftp", "ftps"), width=6, state="readonly"
         )
-        self.protocol_combo.grid(row=row, column=9, padx=2)
+        self.protocol_combo.pack(side="left", padx=(4, 12))
+        self.passive_check = ttk.Checkbutton(self.settings, text="Passive mode", variable=self.passive_var)
+        self.anonymous_check = ttk.Checkbutton(self.settings, text="Anonymous", variable=self.anonymous_var)
+        self.verify_check = ttk.Checkbutton(self.settings, text="Verify TLS", variable=self.verify_tls_var)
+        for check in (self.passive_check, self.anonymous_check, self.verify_check):
+            check.pack(side="left", padx=4)
+        self.settings.grid_remove()
 
-        self.passive_check = ttk.Checkbutton(self, text="Passive", variable=self.passive_var)
-        self.passive_check.grid(row=row, column=10, padx=4)
+    def toggle_settings(self) -> None:
+        """Expand or collapse the secondary connection options."""
+        if self.settings.winfo_manager():
+            self.settings.grid_remove()
+            self.settings_btn.configure(text="Settings ▾")
+        else:
+            self.settings.grid()
+            self.settings_btn.configure(text="Settings ▴")
 
-        self.anonymous_check = ttk.Checkbutton(self, text="Anonymous", variable=self.anonymous_var)
-        self.anonymous_check.grid(row=row, column=11, padx=4)
+    def _sync_controls(self, *_: object) -> None:
+        editable = not self._connected
+        for entry in (self.user_entry, self.password_entry):
+            entry.state(["!disabled"] if editable and not self.anonymous_var.get() else ["disabled"])
+        self.verify_check.state(["!disabled"] if editable and self.protocol_var.get() == "ftps" else ["disabled"])
 
-        self.verify_check = ttk.Checkbutton(self, text="Verify TLS", variable=self.verify_tls_var)
-        self.verify_check.grid(row=row, column=12, padx=4)
-
-        self.connect_btn = ttk.Button(self, text="Connect", command=self._click_connect)
-        self.connect_btn.grid(row=row, column=13, padx=4)
-
-        self.disconnect_btn = ttk.Button(self, text="Disconnect", command=self._click_disconnect, state="disabled")
-        self.disconnect_btn.grid(row=row, column=14, padx=2)
-
-    def _wire_anonymous_toggle(self) -> None:
-        def update(*_: object) -> None:
-            state = "disabled" if self.anonymous_var.get() else "normal"
-            self.user_entry.configure(state=state)
-            self.password_entry.configure(state=state)
-
-        self.anonymous_var.trace_add("write", update)
-        update()
-
-    def _wire_protocol_toggle(self) -> None:
-        def update(*_: object) -> None:
-            state = "normal" if self.protocol_var.get() == "ftps" else "disabled"
-            self.verify_check.configure(state=state)
-
-        self.protocol_var.trace_add("write", update)
-        update()
-
-    # ------------------------------------------------------------------
     def _click_connect(self) -> None:
-        try:
-            port = int(self.port_var.get() or "21")
-        except ValueError:
-            port = 21
-        profile = ConnectionProfile(
-            name=self.host_var.get() or "ad-hoc",
-            host=self.host_var.get(),
-            port=port,
-            protocol=self.protocol_var.get(),
-            username=self.user_var.get(),
-            password=self.password_var.get(),
-            anonymous=self.anonymous_var.get(),
-            passive=self.passive_var.get(),
-            verify_tls=self.verify_tls_var.get(),
-        )
+        profile = self.get_profile()
+        if profile is None:
+            messagebox.showerror("Connect", "Enter a server address and a port between 1 and 65535.", parent=self)
+            return
         self._on_connect(profile)
 
-    def _click_disconnect(self) -> None:
-        self._on_disconnect()
-
-    # ------------------------------------------------------------------
     def set_connected(self, connected: bool) -> None:
-        """Enable/disable controls based on the connection state."""
-        edit_state = "disabled" if connected else "normal"
-        self.host_entry.configure(state=edit_state)
-        self.port_entry.configure(state=edit_state)
-        self.protocol_combo.configure(state="disabled" if connected else "readonly")
-        self.passive_check.configure(state=edit_state)
-        self.anonymous_check.configure(state=edit_state)
-        if not connected:
-            self._wire_anonymous_toggle()
-            self._wire_protocol_toggle()
+        """Lock connection settings while a session is active."""
+        self._connected = connected
+        for widget in (self.host_entry, self.port_entry, self.protocol_combo, self.passive_check, self.anonymous_check):
+            widget.state(["disabled"] if connected else ["!disabled"])
+        self._sync_controls()
+        if connected:
+            self.connect_btn.grid_remove()
+            self.disconnect_btn.grid()
         else:
-            self.user_entry.configure(state="disabled")
-            self.password_entry.configure(state="disabled")
-            self.verify_check.configure(state="disabled")
-        self.connect_btn.configure(state="disabled" if connected else "normal")
-        self.disconnect_btn.configure(state="normal" if connected else "disabled")
+            self.disconnect_btn.grid_remove()
+            self.connect_btn.grid()
 
     def populate(self, profile: ConnectionProfile) -> None:
         """Pre-fill the toolbar with values from a saved profile."""
+        self._profile = profile
         self.host_var.set(profile.host)
         self.port_var.set(str(profile.port))
         self.user_var.set(profile.username)
@@ -156,8 +138,10 @@ class ConnectionBar(ttk.Frame):  # pylint: disable=too-many-ancestors
             port = int(self.port_var.get() or "21")
         except ValueError:
             return None
-        return ConnectionProfile(
-            name=self.host_var.get(),
+        if not 1 <= port <= 65535:
+            return None
+        return replace(
+            self._profile or ConnectionProfile(name=self.host_var.get(), host=self.host_var.get()),
             host=self.host_var.get(),
             port=port,
             protocol=self.protocol_var.get(),

@@ -21,7 +21,7 @@ class TransferQueueView(ttk.Frame):  # pylint: disable=too-many-ancestors
         on_retry: Callable[[str], None],
         on_clear_completed: Callable[[], None],
     ) -> None:
-        super().__init__(master, padding=2)
+        super().__init__(master, padding=(10, 4))
         self._on_cancel = on_cancel
         self._on_retry = on_retry
         self._on_clear_completed = on_clear_completed
@@ -31,7 +31,7 @@ class TransferQueueView(ttk.Frame):  # pylint: disable=too-many-ancestors
     def _build(self) -> None:
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x")
-        ttk.Label(toolbar, text="Transfers").pack(side="left", padx=4)
+        ttk.Label(toolbar, text="Transfer queue", style="Section.TLabel").pack(side="left", padx=4)
         ttk.Button(toolbar, text="Cancel", command=self._cancel_selected).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Retry", command=self._retry_selected).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Clear Completed", command=self._on_clear_completed).pack(side="left", padx=2)
@@ -53,6 +53,8 @@ class TransferQueueView(ttk.Frame):  # pylint: disable=too-many-ancestors
         for col, label, width, anchor in column_configs:
             self.tree.heading(col, text=label)
             self.tree.column(col, width=width, anchor=anchor)
+        self.tree.tag_configure("completed", foreground="#215c50")
+        self.tree.tag_configure("failed", foreground="#973f30")
 
         ysb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ysb.set)
@@ -77,19 +79,19 @@ class TransferQueueView(ttk.Frame):  # pylint: disable=too-many-ancestors
         eta = format_eta(job.size, job.bytes_done, elapsed) if job.status == "running" else ""
 
         values = (
-            job.direction,
+            job.direction.title(),
             job.source,
             job.destination,
             format_size(job.size),
             progress,
-            job.status,
+            f"{job.status}: {job.error}" if job.error else job.status,
             speed,
             eta,
         )
         if self.tree.exists(job.id):
-            self.tree.item(job.id, values=values)
+            self.tree.item(job.id, values=values, tags=(job.status,))
         else:
-            self.tree.insert("", "end", iid=job.id, values=values)
+            self.tree.insert("", "end", iid=job.id, values=values, tags=(job.status,))
 
     def remove_jobs(self, job_ids: list[str]) -> None:
         """Remove rows for the given job ids."""
