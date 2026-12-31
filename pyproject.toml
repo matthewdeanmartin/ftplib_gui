@@ -1,6 +1,6 @@
 [project]
 name = "ftplib_gui"
-version = "0.1.0"
+version = "0.2.0"
 description = "Desktop FTP/FTPS client with a Tkinter GUI, saved profiles, and transfer queue"
 readme = "README.md"
 authors = [{ name = "Matthew Martin", email = "matthewdeanmartin@gmail.com" }]

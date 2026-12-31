@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "tag": "v0.2.0",
+  "version": "0.2.0",
+  "base_sha": "839f269708e1732d3130d5e0583597236bd59eff",
+  "component": "default",
+  "repository": "matthewdeanmartin/ftplib_gui",
+  "release_id": null,
+  "tag_sha": "",
+  "changelog": "CHANGELOG.md",
+  "version_files": [
+    "pyproject.toml",
+    "ftplib_gui/__about__.py",
+    "uv.lock"
+  ]
+}

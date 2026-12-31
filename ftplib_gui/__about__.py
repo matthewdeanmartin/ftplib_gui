@@ -14,7 +14,7 @@ __all__ = [
 ]
 
 __title__ = "ftplib_gui"
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __description__ = "Desktop FTP/FTPS client with a Tkinter GUI, saved profiles, and transfer queue"
 __readme__ = "README.md"
 __credits__ = [{"name": "Matthew Martin", "email": "matthewdeanmartin@gmail.com"}]
